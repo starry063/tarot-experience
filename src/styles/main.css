@@ -1,0 +1,320 @@
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=Cormorant+Garamond:ital,wght@0,300;1,300&family=Noto+Serif+SC:wght@300;400&display=swap');
+
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #06060e; }
+#root { width: 100%; height: 100%; }
+
+/* ── State badge ─────────────────────────────────────────────────────────── */
+.state-badge {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: 'Cinzel', serif;
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  color: rgba(200, 168, 75, 0.5);
+  text-transform: uppercase;
+  pointer-events: none;
+  z-index: 50;
+  transition: opacity 0.4s;
+}
+
+/* ── Guide overlay ───────────────────────────────────────────────────────── */
+.guide-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+  background: radial-gradient(ellipse at center, rgba(30,10,60,0.92) 0%, rgba(6,6,14,0.97) 100%);
+  animation: fadeIn 0.8s ease;
+}
+.guide-title {
+  font-family: 'Cinzel', serif;
+  font-size: clamp(22px, 4vw, 38px);
+  color: rgba(200, 168, 75, 0.95);
+  letter-spacing: 0.3em;
+  margin-bottom: 10px;
+}
+.guide-subtitle {
+  font-family: 'Cormorant Garamond', 'Noto Serif SC', serif;
+  font-style: italic;
+  font-size: clamp(13px, 2vw, 17px);
+  color: rgba(200,168,75,0.45);
+  letter-spacing: 0.1em;
+  margin-bottom: 40px;
+}
+.guide-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px 28px;
+  max-width: 540px;
+  width: 90%;
+  margin-bottom: 36px;
+}
+.guide-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(120,60,220,0.2);
+  border-radius: 8px;
+  padding: 11px 14px;
+}
+.guide-icon { font-size: 22px; flex-shrink: 0; }
+.guide-label {
+  font-family: 'Cinzel', 'Noto Serif SC', serif;
+  font-size: 10px;
+  color: rgba(200,168,75,0.9);
+  letter-spacing: 0.12em;
+  margin-bottom: 3px;
+}
+.guide-desc {
+  font-family: 'Cormorant Garamond', 'Noto Serif SC', serif;
+  font-size: 12px;
+  color: rgba(220,210,240,0.55);
+  line-height: 1.4;
+}
+.guide-hint {
+  font-family: 'Cormorant Garamond', 'Noto Serif SC', serif;
+  font-style: italic;
+  font-size: 13px;
+  color: rgba(200, 168, 75, 0.45);
+  text-align: center;
+  max-width: 440px;
+  line-height: 1.7;
+  margin-bottom: 28px;
+}
+.guide-hint strong { color: rgba(200, 168, 75, 0.82); font-style: normal; }
+.guide-actions { display: flex; gap: 12px; align-items: center; }
+.guide-btn {
+  font-family: 'Cinzel', serif;
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  color: rgba(200,168,75,0.9);
+  background: rgba(120,60,220,0.18);
+  border: 1px solid rgba(120,60,220,0.4);
+  padding: 12px 32px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.25s, border-color 0.25s;
+  text-transform: uppercase;
+}
+.guide-btn:hover { background: rgba(120,60,220,0.32); border-color: rgba(200,168,75,0.55); }
+.guide-lang-btn {
+  font-family: 'Cinzel', serif;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: rgba(200,168,75,0.6);
+  background: transparent;
+  border: 1px solid rgba(120,60,220,0.28);
+  padding: 11px 18px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-transform: uppercase;
+}
+.guide-lang-btn:hover { border-color: rgba(200,168,75,0.5); color: rgba(200,168,75,0.9); }
+
+/* ── Top-right control bar ───────────────────────────────────────────────── */
+.top-controls {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  display: flex;
+  gap: 8px;
+  z-index: 101;
+}
+.mode-toggle {
+  font-family: 'Cinzel', serif;
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  color: rgba(200,168,75,0.5);
+  background: rgba(6,6,14,0.85);
+  border: 1px solid rgba(120,60,220,0.22);
+  padding: 6px 12px;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-transform: uppercase;
+}
+.mode-toggle:hover { border-color: rgba(200,168,75,0.42); color: rgba(200,168,75,0.85); }
+
+/* ── Mouse-mode state buttons ────────────────────────────────────────────── */
+.mouse-controls {
+  position: fixed;
+  bottom: 48px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+  z-index: 50;
+}
+.ctrl-btn {
+  font-family: 'Cinzel', serif;
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  color: rgba(200,168,75,0.65);
+  background: rgba(6,6,14,0.8);
+  border: 1px solid rgba(120,60,220,0.25);
+  padding: 7px 14px;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-transform: uppercase;
+}
+.ctrl-btn:hover { border-color: rgba(200,168,75,0.5); color: rgba(200,168,75,0.9); }
+.ctrl-btn.active { border-color: rgba(200,168,75,0.7); color: rgba(200,168,75,1); background: rgba(120,60,220,0.2); }
+
+/* ── Hover hint in SHUFFLING ─────────────────────────────────────────────── */
+.hover-hint {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-family: 'Cinzel', 'Noto Serif SC', serif;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  color: rgba(200, 168, 75, 0.38);
+  pointer-events: none;
+  z-index: 50;
+  text-align: center;
+  animation: fadeIn 0.6s ease;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Card panel — centred at the bottom of the screen, below the 3D card
+   ══════════════════════════════════════════════════════════════════════════ */
+.card-panel {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(720px, 96vw);
+  /* Gradient: fully transparent at top → rich dark at bottom */
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(7, 4, 20, 0.84) 16%,
+    rgba(7, 4, 20, 0.97) 100%
+  );
+  backdrop-filter: blur(16px);
+  padding: 40px 34px 26px;
+  z-index: 60;
+  animation: slideUp 0.55s ease;
+  max-height: 42vh;
+  overflow-y: auto;
+}
+.card-panel.revealed {
+  max-height: 50vh;
+}
+/* Subtle gold border only on REVEALED */
+.card-panel.revealed::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 10%; right: 10%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(200,168,75,0.25), transparent);
+}
+
+/* Header */
+.card-panel-header {
+  text-align: center;
+  margin-bottom: 2px;
+}
+.card-panel-arcana {
+  font-family: 'Cinzel', serif;
+  font-size: 9px;
+  letter-spacing: 0.28em;
+  color: rgba(200, 168, 75, 0.6);
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+.card-panel-name {
+  font-family: 'Cinzel', 'Noto Serif SC', serif;
+  font-size: clamp(19px, 3vw, 27px);
+  /* Bright warm gold — highly readable against dark background */
+  color: rgba(242, 224, 148, 1);
+  letter-spacing: 0.15em;
+  line-height: 1.25;
+  margin-bottom: 8px;
+  text-shadow: 0 0 22px rgba(200,168,75,0.4);
+}
+.card-panel-keywords {
+  font-family: 'Cormorant Garamond', 'Noto Serif SC', serif;
+  font-style: italic;
+  font-size: 12.5px;
+  color: rgba(200, 168, 75, 0.65);
+  letter-spacing: 0.1em;
+  margin-bottom: 2px;
+}
+
+/* Divider */
+.card-panel-divider {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(200,168,75,0.25), transparent);
+  margin: 14px 0;
+}
+
+/* Two-column upright / reversed */
+.card-panel-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 30px;
+  margin-bottom: 2px;
+}
+.card-panel-col { }
+.card-panel-tag {
+  font-family: 'Cinzel', serif;
+  font-size: 8px;
+  letter-spacing: 0.22em;
+  /* Bright violet — clearly visible but doesn't compete with body text */
+  color: rgba(180, 130, 255, 0.95);
+  display: block;
+  margin-bottom: 7px;
+  text-transform: uppercase;
+}
+.card-panel-col p {
+  font-family: 'Cormorant Garamond', 'Noto Serif SC', serif;
+  font-size: 13.5px;
+  /* Near-white with slight warm tint for easy reading */
+  color: rgba(238, 232, 252, 0.92);
+  line-height: 1.65;
+  margin: 0;
+}
+.card-panel-desc {
+  font-family: 'Cormorant Garamond', serif;
+  font-style: italic;
+  font-size: 12px;
+  color: rgba(190, 180, 220, 0.58);
+  line-height: 1.65;
+  margin-top: 10px;
+  text-align: center;
+}
+.card-panel-hint {
+  font-family: 'Cinzel', 'Noto Serif SC', serif;
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  color: rgba(200, 168, 75, 0.38);
+  text-align: center;
+  margin-top: 4px;
+}
+
+/* ── Responsive tweaks ───────────────────────────────────────────────────── */
+@media (max-width: 600px) {
+  .card-panel { padding: 30px 18px 20px; }
+  .card-panel-columns { grid-template-columns: 1fr; gap: 16px; }
+  .card-panel-name { font-size: 17px; }
+  .card-panel-col p { font-size: 13px; }
+}
+
+/* ── Keyframe animations ─────────────────────────────────────────────────── */
+@keyframes fadeIn  { from { opacity:0 } to { opacity:1 } }
+@keyframes slideUp {
+  from { opacity:0; transform: translateX(-50%) translateY(20px); }
+  to   { opacity:1; transform: translateX(-50%) translateY(0); }
+}
+@keyframes pulse   { 0%,100% { opacity:0.4 } 50% { opacity:1 } }
