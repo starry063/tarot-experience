@@ -303,12 +303,159 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #06060e; }
   margin-top: 4px;
 }
 
+/* ── Guide mode selector row ─────────────────────────────────────────────── */
+.guide-mode-row {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.guide-mode-btn {
+  font-family: 'Cinzel', serif;
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: rgba(200,168,75,0.55);
+  background: transparent;
+  border: 1px solid rgba(120,60,220,0.28);
+  padding: 10px 22px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-transform: uppercase;
+}
+.guide-mode-btn:hover  { border-color: rgba(200,168,75,0.5); color: rgba(200,168,75,0.9); }
+.guide-mode-btn.active {
+  background: rgba(120,60,220,0.28);
+  border-color: rgba(200,168,75,0.7);
+  color: rgba(200,168,75,1);
+}
+
+/* ── mode-toggle active state ────────────────────────────────────────────── */
+.mode-toggle.active {
+  background: rgba(120,60,220,0.28);
+  border-color: rgba(200,168,75,0.6);
+  color: rgba(200,168,75,1);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Three-card panel
+   ══════════════════════════════════════════════════════════════════════════ */
+.three-panel {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(980px, 98vw);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: auto;
+  gap: 0 10px;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(7, 4, 20, 0.82) 14%,
+    rgba(7, 4, 20, 0.97) 100%
+  );
+  backdrop-filter: blur(16px);
+  padding: 36px 20px 22px;
+  z-index: 60;
+  animation: slideUp 0.55s ease;
+  max-height: 52vh;
+  overflow-y: auto;
+}
+.three-panel.revealed::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 6%; right: 6%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(200,168,75,0.22), transparent);
+}
+
+/* Hint spans full width */
+.three-panel-hint {
+  grid-column: 1 / -1;
+  font-family: 'Cinzel', 'Noto Serif SC', serif;
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  color: rgba(200, 168, 75, 0.38);
+  text-align: center;
+  margin-top: 10px;
+}
+
+.three-panel-card {
+  border-right: 1px solid rgba(120,60,220,0.15);
+  padding: 0 12px 0 8px;
+}
+.three-panel-card:last-of-type { border-right: none; }
+
+.three-panel-position {
+  font-family: 'Cinzel', serif;
+  font-size: 8px;
+  letter-spacing: 0.26em;
+  color: rgba(120, 80, 220, 0.7);
+  text-transform: uppercase;
+  margin-bottom: 5px;
+}
+.three-panel-arcana {
+  font-family: 'Cinzel', serif;
+  font-size: 8px;
+  letter-spacing: 0.2em;
+  color: rgba(200, 168, 75, 0.6);
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+.three-panel-name {
+  font-family: 'Cinzel', 'Noto Serif SC', serif;
+  font-size: clamp(13px, 1.8vw, 18px);
+  color: rgba(242, 224, 148, 1);
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+  margin-bottom: 5px;
+  text-shadow: 0 0 16px rgba(200,168,75,0.35);
+}
+.three-panel-keywords {
+  font-family: 'Cormorant Garamond', 'Noto Serif SC', serif;
+  font-style: italic;
+  font-size: 11px;
+  color: rgba(200,168,75,0.55);
+  margin-bottom: 2px;
+}
+.three-panel-divider {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(200,168,75,0.18), transparent);
+  margin: 8px 0 6px;
+}
+.three-panel-meaning {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  margin-bottom: 5px;
+}
+.three-panel-tag {
+  font-family: 'Cinzel', serif;
+  font-size: 8px;
+  letter-spacing: 0.1em;
+  color: rgba(180,130,255,0.9);
+  flex-shrink: 0;
+  padding-top: 2px;
+  text-transform: uppercase;
+}
+.three-panel-meaning p {
+  font-family: 'Cormorant Garamond', 'Noto Serif SC', serif;
+  font-size: 12px;
+  color: rgba(238,232,252,0.88);
+  line-height: 1.55;
+  margin: 0;
+}
+
 /* ── Responsive tweaks ───────────────────────────────────────────────────── */
 @media (max-width: 600px) {
   .card-panel { padding: 30px 18px 20px; }
   .card-panel-columns { grid-template-columns: 1fr; gap: 16px; }
   .card-panel-name { font-size: 17px; }
   .card-panel-col p { font-size: 13px; }
+
+  .three-panel { grid-template-columns: 1fr; padding: 24px 16px 16px; }
+  .three-panel-card { border-right: none; border-bottom: 1px solid rgba(120,60,220,0.15); padding: 10px 4px; }
 }
 
 /* ── Keyframe animations ─────────────────────────────────────────────────── */

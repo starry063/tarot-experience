@@ -41,17 +41,18 @@ function makeHoverRingMaterial() {
 // ─── Main system ─────────────────────────────────────────────────────────────
 export class CardSystem {
   constructor(scene) {
-    this._scene    = scene;
-    this._cards    = [];
-    this._selected = null;
-    this._hovered  = null;
-    this._time     = 0;
-    this._handPos  = { x: 0.5, y: 0.5 };
+    this._scene         = scene;
+    this._cards         = [];
+    this._selected      = null;      // single-card mode index
+    this._selectedCards = [];        // three-card mode indices
+    this._hovered       = null;
+    this._time          = 0;
+    this._handPos       = { x: 0.5, y: 0.5 };
 
     // Confirm-hold state (for hand mode)
-    this._holdStart   = null;
-    this._holdIdx     = null;
-    this._holdMs      = 1500; // ms to hold before auto-confirm
+    this._holdStart = null;
+    this._holdIdx   = null;
+    this._holdMs    = 1500;
 
     // Shared geometry
     this._cardGeo = new THREE.PlaneGeometry(CARD_W, CARD_H);
@@ -68,7 +69,6 @@ export class CardSystem {
       const front = new THREE.Mesh(this._cardGeo, makeFrontMaterial(card));
       front.rotation.y = Math.PI;
 
-      // Hover ring (hidden by default)
       const ring  = new THREE.Mesh(this._ringGeo, makeHoverRingMaterial());
       ring.position.z = 0.015;
       ring.visible    = false;
@@ -87,12 +87,11 @@ export class CardSystem {
     });
   }
 
-  // ─── Hover (pre-selection) ────────────────────────────────────────────────
+  // ─── Hover ────────────────────────────────────────────────────────────────
 
   setHovered(idx) {
     if (idx === this._hovered) return;
 
-    // Hide previous ring
     if (this._hovered !== null && this._cards[this._hovered]) {
       const prev = this._cards[this._hovered];
       gsap.to(prev.ring.material.uniforms.alpha, { value: 0, duration: 0.25,
@@ -114,7 +113,7 @@ export class CardSystem {
     }
   }
 
-  /** Confirm the currently hovered card (double-click or hand-hold) */
+  /** Confirm hovered card — single-card mode */
   confirmHovered(onCardSelected) {
     if (this._hovered === null || this._selected !== null) return false;
     const idx = this._hovered;
@@ -123,9 +122,17 @@ export class CardSystem {
     return true;
   }
 
-  /** Called each frame while a specific card is being "held" for hand-mode confirm */
+  /** Confirm hovered card — three-card mode */
+  confirmHoveredThree(onCardsSelected) {
+    if (this._hovered === null || this._selectedCards.length > 0) return false;
+    const hoveredIdx = this._hovered;
+    this.setHovered(null);
+    this.toDrawingThree(onCardsSelected, 1.2, hoveredIdx);
+    return true;
+  }
+
   _tickHold(idx, dt) {
-    if (this._selected !== null) return false;
+    if (this._selected !== null || this._selectedCards.length > 0) return false;
     if (idx !== this._holdIdx) {
       this._holdIdx   = idx;
       this._holdStart = Date.now();
@@ -140,7 +147,8 @@ export class CardSystem {
   // ─── State transitions ────────────────────────────────────────────────────
 
   toIdle(duration = 0.9) {
-    this._selected = null;
+    this._selected      = null;
+    this._selectedCards = [];
     this.setHovered(null);
     this._cards.forEach((c, i) => {
       this._kill(c.group);
@@ -152,24 +160,45 @@ export class CardSystem {
     });
   }
 
+  /** Shuffling: gather cards to center first, then scatter (visual shuffle effect) */
   toShuffling(handPos, duration = 1.0) {
-    this._selected = null;
-    // Fixed spread — cards scatter randomly but stay centred and still
+    this._selected      = null;
+    this._selectedCards = [];
     const vw = 5.2, vh = 3.0;
+
+    // Phase 1 — quickly gather all cards back to a loose pile
     this._cards.forEach((c, i) => {
       this._kill(c.group);
+      const gDelay = i * 0.001;
+      gsap.to(c.group.position, {
+        x: (Math.random() - 0.5) * 0.35,
+        y: (Math.random() - 0.5) * 0.35,
+        z: i * 0.003,
+        duration: 0.38, delay: gDelay, ease: 'power2.in',
+      });
+      gsap.to(c.group.rotation, {
+        x: 0, y: 0, z: (Math.random() - 0.5) * 0.18,
+        duration: 0.38, delay: gDelay, ease: 'power2.in',
+      });
+      gsap.to(c.group.scale, { x: 0.88, y: 0.88, z: 0.88, duration: 0.38, delay: gDelay });
+      if (c.flipped) this._flipBack(c, 0.38);
+    });
+
+    // Phase 2 — scatter from the pile with staggered delay
+    this._cards.forEach((c, i) => {
+      const sDelay = 0.42 + i * 0.002 + Math.random() * 0.1;
       const tx = (Math.random() - 0.5) * vw;
       const ty = (Math.random() - 0.5) * vh;
       const tz = i * 0.002 + Math.random() * 0.06;
       const rz = (Math.random() - 0.5) * Math.PI * 0.45;
-      gsap.to(c.group.position, { x: tx, y: ty, z: tz, duration, ease: EASE });
-      gsap.to(c.group.rotation, { x: 0,  y: 0,  z: rz, duration, ease: EASE });
-      gsap.to(c.group.scale,    { x: 0.72, y: 0.72, z: 0.72, duration, ease: EASE });
+      gsap.to(c.group.position, { x: tx, y: ty, z: tz, duration: 0.72, delay: sDelay, ease: 'power3.out' });
+      gsap.to(c.group.rotation, { x: 0, y: 0, z: rz, duration: 0.72, delay: sDelay, ease: 'power3.out' });
+      gsap.to(c.group.scale,    { x: 0.72, y: 0.72, z: 0.72, duration: 0.72, delay: sDelay, ease: 'power3.out' });
       c.back.material.uniforms.glowIntensity.value = 0.7;
-      if (c.flipped) this._flipBack(c, duration);
     });
   }
 
+  /** Draw one card — random upright/reversed */
   toDrawing(onCardSelected, duration = 1.2, specificIdx = null) {
     if (this._selected !== null) return;
     const idx = specificIdx !== null
@@ -177,26 +206,24 @@ export class CardSystem {
       : Math.floor(Math.random() * this._cards.length);
     this._selected = idx;
 
-    // Lazy-load real card face
+    // Random upright / reversed
+    const isReversed = Math.random() < 0.5;
+
     const c = this._cards[idx];
     if (!c.frontLoaded && c.data.image) {
       c.frontLoaded = true;
       loadTex(c.data.image).then(tex => {
-        if (tex) {
-          c.front.material.map = tex;
-          c.front.material.needsUpdate = true;
-        }
+        if (tex) { c.front.material.map = tex; c.front.material.needsUpdate = true; }
       });
     }
 
-    onCardSelected?.(c.data);
+    onCardSelected?.({ ...c.data, isReversed });
 
     this._cards.forEach((card, i) => {
       this._kill(card.group);
       if (i === idx) {
-        // Rise to upper-centre so the info panel can sit below without overlap
         gsap.to(card.group.position, { x: 0, y: 0.85, z: 1, duration, ease: EASE });
-        gsap.to(card.group.rotation, { x: 0, y: 0, z: 0, duration, ease: EASE });
+        gsap.to(card.group.rotation, { x: 0, y: 0, z: isReversed ? Math.PI : 0, duration, ease: EASE });
         gsap.to(card.group.scale,    { x: 1.45, y: 1.45, z: 1.45, duration, ease: EASE });
         gsap.to(card.back.material.uniforms.glowIntensity, { value: 1.3, duration });
       } else {
@@ -206,10 +233,70 @@ export class CardSystem {
     });
   }
 
+  /** Draw three cards side-by-side — each random upright/reversed */
+  toDrawingThree(onCardsSelected, duration = 1.2, hoveredIdx = null) {
+    if (this._selectedCards.length > 0) return;
+
+    // Pick 3 unique indices (include the hovered card as first)
+    const total   = this._cards.length;
+    const indices = hoveredIdx !== null ? [hoveredIdx] : [];
+    while (indices.length < 3) {
+      const r = Math.floor(Math.random() * total);
+      if (!indices.includes(r)) indices.push(r);
+    }
+    this._selectedCards = indices;
+
+    const positions = [
+      { x: -2.3, y: 0.4, z: 1.0 },
+      { x:  0,   y: 0.4, z: 1.1 },
+      { x:  2.3, y: 0.4, z: 1.0 },
+    ];
+    const isReversedArr = indices.map(() => Math.random() < 0.5);
+
+    // Notify App with card data + reversed flag
+    const cardsData = indices.map((idx, i) => ({
+      ...this._cards[idx].data,
+      isReversed: isReversedArr[i],
+    }));
+    onCardsSelected?.(cardsData);
+
+    this._cards.forEach((card, i) => {
+      this._kill(card.group);
+      const selPos = indices.indexOf(i);
+      if (selPos !== -1) {
+        const pos   = positions[selPos];
+        const isRev = isReversedArr[selPos];
+
+        gsap.to(card.group.position, { x: pos.x, y: pos.y, z: pos.z, duration, ease: EASE });
+        gsap.to(card.group.rotation, { x: 0, y: 0, z: isRev ? Math.PI : 0, duration, ease: EASE });
+        gsap.to(card.group.scale,    { x: 1.05, y: 1.05, z: 1.05, duration, ease: EASE });
+        gsap.to(card.back.material.uniforms.glowIntensity, { value: 1.1, duration });
+
+        if (!card.frontLoaded && card.data.image) {
+          card.frontLoaded = true;
+          loadTex(card.data.image).then(tex => {
+            if (tex) { card.front.material.map = tex; card.front.material.needsUpdate = true; }
+          });
+        }
+      } else {
+        gsap.to(card.group.position, { z: card.group.position.z - 0.8, duration: duration * 0.8, ease: EASE });
+        gsap.to(card.group.scale,    { x: 0.52, y: 0.52, z: 0.52, duration: duration * 0.8, ease: EASE });
+      }
+    });
+  }
+
+  /** Reveal — handles both single and three-card mode */
   toRevealed(duration = 0.8) {
-    const c = this._cards[this._selected];
-    if (!c) return;
-    this._flipCard(c, duration);
+    if (this._selectedCards.length > 0) {
+      // Three-card: flip all with slight stagger
+      this._selectedCards.forEach((idx, i) => {
+        const c = this._cards[idx];
+        if (c) setTimeout(() => this._flipCard(c, duration), i * 180);
+      });
+    } else if (this._selected !== null) {
+      const c = this._cards[this._selected];
+      if (c) this._flipCard(c, duration);
+    }
   }
 
   toShufflingFromRevealed(duration = 1.5) {
@@ -218,12 +305,12 @@ export class CardSystem {
   }
 
   // ─── Flip helpers ─────────────────────────────────────────────────────────
-  // Group rotation 0→π: back faces away, front faces camera (no mesh swaps needed)
 
   _flipCard(c, duration) {
     if (c.flipped) return;
     c.flipped = true;
     gsap.killTweensOf(c.group.rotation);
+    // Animate Y only — Z (upright/reversed) is preserved
     gsap.to(c.group.rotation, { y: Math.PI, duration, ease: EASE });
   }
 
@@ -231,7 +318,7 @@ export class CardSystem {
     if (!c.flipped) return;
     c.flipped = false;
     gsap.killTweensOf(c.group.rotation);
-    gsap.to(c.group.rotation, { y: Math.PI * 2, duration, ease: EASE,
+    gsap.to(c.group.rotation, { y: Math.PI * 2, z: 0, duration, ease: EASE,
       onComplete: () => { c.group.rotation.y = 0; },
     });
   }
@@ -245,25 +332,33 @@ export class CardSystem {
   // ─── Per-frame update ─────────────────────────────────────────────────────
 
   tick(dt, mode, handPos) {
-    this._time   += dt;
-    this._handPos = handPos || this._handPos;
+    this._time    += dt;
+    this._handPos  = handPos || this._handPos;
 
     this._cards.forEach(c => {
       c.back.material.uniforms.time.value = this._time;
       if (c.ring.visible) c.ring.material.uniforms.time.value = this._time;
     });
-
-    // Cards are fixed in place during SHUFFLING — no hand drift
   }
 
-  /** Tick hover-hold progress for hand mode (returns true when confirmed) */
   tickHold(idx, dt) { return this._tickHold(idx, dt); }
 
-  getSelectedCard()  { return this._selected !== null ? this._cards[this._selected] : null; }
-  getHoveredIndex()  { return this._hovered; }
-  getCardCount()     { return this._cards.length; }
-  getCardMeshes()    { return this._cards.map(c => [c.back, c.front]).flat(); }
-  getCardGroups()    { return this._cards.map(c => c.group); }
+  // ─── Accessors ────────────────────────────────────────────────────────────
+
+  /** Primary selected card (single mode, or first card in three-card mode for particle effects) */
+  getSelectedCard() {
+    if (this._selectedCards.length > 0) return this._cards[this._selectedCards[0]];
+    return this._selected !== null ? this._cards[this._selected] : null;
+  }
+
+  /** All selected cards in three-card mode */
+  getSelectedCards()  { return this._selectedCards.map(idx => this._cards[idx]); }
+  isThreeCardMode()   { return this._selectedCards.length > 0; }
+
+  getHoveredIndex()   { return this._hovered; }
+  getCardCount()      { return this._cards.length; }
+  getCardMeshes()     { return this._cards.map(c => [c.back, c.front]).flat(); }
+  getCardGroups()     { return this._cards.map(c => c.group); }
 
   dispose() {
     this._cardGeo.dispose();

@@ -9,24 +9,24 @@ export const STATES   = { IDLE:'IDLE', SHUFFLING:'SHUFFLING', DRAWING:'DRAWING',
 export function classifyGesture(lm) {
   if (!lm || lm.length < 21) return GESTURES.NONE;
 
-  // Finger tip / pip / mcp landmark indices
   const tips = [8, 12, 16, 20];
   const pips = [6, 10, 14, 18];
 
   let extended = 0;
   for (let i = 0; i < 4; i++) {
-    // y decreases going up in normalised coords, so tip.y < pip.y means extended
-    if (lm[tips[i]].y < lm[pips[i]].y) extended++;
+    // Require a clear gap (0.015) to avoid noise flicker
+    if (lm[tips[i]].y < lm[pips[i]].y - 0.015) extended++;
   }
 
-  // Thumb: extended if tip is far from index MCP horizontally
   const thumbOut = Math.abs(lm[4].x - lm[5].x) > 0.06;
   if (thumbOut) extended++;
 
   if (extended === 0) return GESTURES.FIST;
   if (extended >= 4)  return GESTURES.OPEN;
-  // Index only extended, thumb in
-  if (extended === 1 && lm[8].y < lm[6].y && !thumbOut) return GESTURES.POINTING;
+
+  // Index pointing: index clearly extended (larger threshold), others folded
+  const indexClearlyUp = lm[8].y < lm[6].y - 0.03;
+  if (extended === 1 && indexClearlyUp && !thumbOut) return GESTURES.POINTING;
   return GESTURES.NONE;
 }
 
@@ -40,14 +40,14 @@ export class GestureStateMachine {
     this._gestureStart  = 0;
     this._confirmed     = false;
 
-    // Hand tracking
+    // Hand tracking (smoothed)
     this.handPos        = { x: 0.5, y: 0.5 };
     this._prevHandPos   = { x: 0.5, y: 0.5 };
     this.handVelocity   = { x: 0, y: 0 };
 
     // Swipe detection (POINTING state)
-    this._swipeBuffer   = [];   // recent index-tip x positions
-    this._lastSwipeFire = 0;
+    this._swipeBuffer     = [];
+    this._lastSwipeFire   = 0;
     this._swipeDebounceMs = 600;
   }
 
@@ -56,23 +56,36 @@ export class GestureStateMachine {
     const now = Date.now();
 
     if (!lm) {
-      this._gesture = GESTURES.NONE;
+      this._gesture   = GESTURES.NONE;
       this._confirmed = false;
       return;
     }
 
-    // Update hand position (wrist = lm[0])
+    // Classify first so we can pick the right tracking point
+    const raw = classifyGesture(lm);
+
+    // Update hand position — use index fingertip when pointing for accurate targeting
     this._prevHandPos = { ...this.handPos };
-    this.handPos      = { x: lm[0].x, y: lm[0].y };
+    const targetX = raw === GESTURES.POINTING ? lm[8].x : lm[0].x;
+    const targetY = raw === GESTURES.POINTING ? lm[8].y : lm[0].y;
+    // Exponential moving average smoothing
+    const SMOOTH = 0.4;
+    this.handPos = {
+      x: this.handPos.x + SMOOTH * (targetX - this.handPos.x),
+      y: this.handPos.y + SMOOTH * (targetY - this.handPos.y),
+    };
     this.handVelocity = {
       x: this.handPos.x - this._prevHandPos.x,
       y: this.handPos.y - this._prevHandPos.y,
     };
 
-    const raw = classifyGesture(lm);
-
     // Debounce: gesture must be stable for DEBOUNCE_MS
-    const DEBOUNCE_MS = { [GESTURES.FIST]: 500, [GESTURES.OPEN]: 300, [GESTURES.POINTING]: 300, [GESTURES.NONE]: 300 };
+    const DEBOUNCE_MS = {
+      [GESTURES.FIST]:     500,
+      [GESTURES.OPEN]:     300,
+      [GESTURES.POINTING]: 200,   // slightly faster response for pointing
+      [GESTURES.NONE]:     300,
+    };
 
     if (raw !== this._gesture) {
       this._gesture      = raw;
@@ -90,7 +103,6 @@ export class GestureStateMachine {
     // Continuous swipe tracking while POINTING in DRAWING
     if (raw === GESTURES.POINTING && this.state === STATES.DRAWING) {
       this._swipeBuffer.push({ x: lm[8].x, t: now });
-      // Keep last 400ms
       this._swipeBuffer = this._swipeBuffer.filter(p => now - p.t < 400);
       this._detectSwipe(now);
     } else {
@@ -99,8 +111,8 @@ export class GestureStateMachine {
   }
 
   _onConfirmedGesture(gesture, lm, now) {
-    const prev  = this.state;
-    let   next  = prev;
+    const prev = this.state;
+    let   next = prev;
 
     switch (prev) {
       case STATES.IDLE:
@@ -111,13 +123,12 @@ export class GestureStateMachine {
         if (gesture === GESTURES.FIST)     next = STATES.IDLE;
         break;
       case STATES.DRAWING:
-        if (gesture === GESTURES.OPEN)     next = STATES.SHUFFLING;
-        if (gesture === GESTURES.FIST)     next = STATES.IDLE;
-        // REVEALED transition triggered separately by _detectSwipe
+        // Only open hand (十指张开) can exit — card stays until then
+        if (gesture === GESTURES.OPEN) next = STATES.SHUFFLING;
         break;
       case STATES.REVEALED:
-        if (gesture === GESTURES.OPEN)     next = STATES.SHUFFLING;
-        if (gesture === GESTURES.FIST)     next = STATES.IDLE;
+        // Only open hand can reset — card stays until then
+        if (gesture === GESTURES.OPEN) next = STATES.SHUFFLING;
         break;
     }
 
@@ -133,8 +144,7 @@ export class GestureStateMachine {
     const dx    = last.x - first.x;
     const dt    = last.t - first.t;
 
-    // velocity in normalised-coord / ms, threshold ~ 0.0003/ms
-    const vel   = Math.abs(dx / dt);
+    const vel = Math.abs(dx / dt);
     if (vel > 0.0003 && Math.abs(dx) > 0.06) {
       this._lastSwipeFire = now;
       this._swipeBuffer   = [];
@@ -145,7 +155,7 @@ export class GestureStateMachine {
   }
 
   _transition(next, prev) {
-    this.state = next;
+    this.state         = next;
     this._confirmed    = false;
     this._gestureStart = Date.now();
     this.onStateChange(next, prev, {
